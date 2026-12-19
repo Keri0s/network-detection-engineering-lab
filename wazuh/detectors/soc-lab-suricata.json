@@ -1,0 +1,29 @@
+{
+  "type": "detector",
+  "name": "soc-lab-suricata",
+  "detector_type": "soc-lab-suricata",
+  "enabled": true,
+  "schedule": {
+    "period": {
+      "interval": 2,
+      "unit": "MINUTES"
+    }
+  },
+  "inputs": [
+    {
+      "detector_input": {
+        "description": "SOC lab custom rules over Suricata events (space: custom). Only enabled rule: SOC-LAB CASE01 Behavior.",
+        "indices": [
+          "wazuh-events-v5-security"
+        ],
+        "custom_rules": [
+          {
+            "id": "924e552d-5aab-4be5-9573-b26407f1557f"
+          }
+        ],
+        "pre_packaged_rules": []
+      }
+    }
+  ],
+  "triggers": []
+}

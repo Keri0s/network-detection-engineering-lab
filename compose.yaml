@@ -1,0 +1,29 @@
+services:
+  zeek:
+    image: public.ecr.aws/zeek/zeek:latest
+    profiles: ["nsm"]
+    network_mode: "none"
+    volumes:
+      - ./pcaps:/pcaps:ro
+      - ./logs/zeek:/logs/zeek
+    working_dir: /logs/zeek
+
+  suricata:
+    image: quay.io/jasonish/suricata:latest
+    profiles: ["nsm"]
+    network_mode: "none"
+    volumes:
+      - ./pcaps:/pcaps:ro
+      - ./suricata/rules:/rules:ro
+      - ./logs/suricata:/logs/suricata
+    working_dir: /logs/suricata
+
+  tshark:
+    build: ./docker/tshark
+    image: soc-lab-tshark:alpine
+    profiles: ["nsm"]
+    network_mode: "none"
+    volumes:
+      - ./pcaps:/pcaps:ro
+      - ./logs/tshark:/logs/tshark
+    working_dir: /pcaps

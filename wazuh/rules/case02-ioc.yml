@@ -1,0 +1,54 @@
+# ==============================================================================
+# Wazuh 5.0 detection rule (Sigma format + Wazuh extensions)
+# STATUS : DRAFT - NOT YET VALIDATED WITH LOG TEST
+# VERIFY : WCS field for Suricata signature_id (assumed rule.id), integration
+#          name, and logsource.product (see case01-ioc.yml header).
+# Source : suricata/rules/local.rules sid 9000102
+# LOGTEST (2026-12-18, Wazuh 5.0.0): already matched by the standard rule
+#          "Suricata alert - Malware or trojan detected" at level HIGH. Kept
+#          DISABLED to avoid a duplicate finding per event (see case01-ioc.yml).
+# ==============================================================================
+enabled: false
+status: experimental
+level: high
+
+metadata:
+  title: "SOC-LAB CASE02 IOC - Suricata alert on DNS query to confirmed exfil domain"
+  author: "Kerios (SOC lab)"
+  date: "2026-12-18"
+  description: >-
+    Raises Suricata alerts from the first-party IOC rule of INC-2026-042
+    (queries under metrics-relay-cdn[.]info) to high. Matches all 9 session
+    queries (init, 00-06, fin), which gives the full exfil timeline.
+  references:
+    - "suricata/rules/local.rules sid 9000102"
+
+logsource:
+  product: "soc-lab-suricata"
+  category: "network"
+
+detection:
+  condition: "selection"
+  selection:
+    wazuh.integration.name: "suricata"
+    rule.id: "9000102"
+
+mitre:
+  tactic:
+    id: ["TA0010", "TA0011"]
+    name: ["Exfiltration", "Command and Control"]
+  technique:
+    id: ["T1048", "T1071"]
+    name: ["Exfiltration Over Alternative Protocol", "Application Layer Protocol"]
+  subtechnique:
+    id: ["T1048.003", "T1071.004"]
+    name: ["Exfiltration Over Unencrypted Non-C2 Protocol", "DNS"]
+
+tags:
+  - "attack.exfiltration"
+  - "attack.t1048.003"
+  - "attack.t1071.004"
+  - "soc-lab.ioc"
+
+falsepositives:
+  - "None expected for first-party IOCs; review after 2027-01-17."

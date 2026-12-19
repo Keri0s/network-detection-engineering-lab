@@ -1,0 +1,121 @@
+# ==============================================================================
+# Custom Suricata Rules - SOC Network Threat Hunting Lab
+# ==============================================================================
+# SID Allocation:
+#   - 9000001 - 9000099 : Case 01 (INC-2026-041)
+#   - 9000101 - 9000199 : Case 02 (INC-2026-042)
+#
+# Guidelines (Pyramid of Pain & Zero False Positives):
+#   1. Target protocol anomalies, behavioral patterns, and immutable artifacts
+#      rather than brittle single IP addresses alone.
+#   2. Validate every rule against pcaps/baseline_clean.pcap and confirm
+#      0 alerts (0 False Positives) before finalizing.
+#   3. Document MITRE ATT&CK technique IDs in metadata/msg where applicable.
+# ==============================================================================
+
+# ==============================================================================
+# CASE 01 - INC-2026-041 (Staged Delivery + HTTP/TLS C2)
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# [CASE01-BEHAVIOR] PowerShell downloading .ps1 script over external HTTP (INC-2026-041)
+# Why     : Behavioral Delivery rule combining C1-1 (WindowsPowerShell/ UA) and
+#           C1-3 (.ps1 URI) to $EXTERNAL_NET. Avoids standalone UA FP from
+#           internal SCCM/admin scripts and avoids hardcoding port 8080 (C1-9).
+# Pyramid : Network/Host Artifacts combined into Delivery TTP (T1059.001 + T1105).
+#           Attacker must fake UA, switch to TLS, or change payload extension.
+# Tested  : baseline 0 | case01 1 (10.10.20.34) | case02 0 - 2026-12-18 (--runmode single)
+# Known   : Does not match HTTPS delivery or renamed non-.ps1 stagers.
+# ------------------------------------------------------------------------------
+alert http $HOME_NET any -> $EXTERNAL_NET any (msg:"SOC-LAB CASE01 Delivery Behavior - PowerShell fetching PS1 script over HTTP"; flow:established,to_server; http.user_agent; content:"WindowsPowerShell/"; nocase; http.uri; content:".ps1"; nocase; pcre:"/\.ps1(?:\?|$)/i"; classtype:policy-violation; priority:2; sid:9000001; rev:1; metadata:tactic execution, tactic command_and_control, mitre_technique_id T1059.001, mitre_technique_id T1105, confidence Medium, created_at 2026_12_18;)
+
+# ------------------------------------------------------------------------------
+# [CASE01-BEHAVIOR] HTTP C2 registration with obsolete IE6 UA and X-Beacon-Id (INC-2026-041)
+# Why     : Combines C1-2 (MSIE 6.0; Windows NT 5.1) and C1-5 (custom header
+#           X-Beacon-Id) while omitting static URI (/api/v1/telemetry/register)
+#           to survive endpoint rotation.
+# Pyramid : Tools / Network Artifacts tier. Custom header requires modifying
+#           both implant and C2 server; obsolete XP/IE6 UA reduces FP.
+# Tested  : baseline 0 | case01 1 (10.10.20.34) | case02 0 - 2026-12-18 (--runmode single)
+# Known   : Evaded if attacker updates UA profile or renames X-Beacon-Id header.
+# ------------------------------------------------------------------------------
+alert http $HOME_NET any -> $EXTERNAL_NET any (msg:"SOC-LAB CASE01 C2 Behavior - HTTP registration with obsolete IE6 UA and X-Beacon-Id"; flow:established,to_server; http.user_agent; content:"MSIE 6.0"; content:"Windows NT 5.1"; http.header; content:"X-Beacon-Id|3a|"; nocase; classtype:policy-violation; priority:2; sid:9000002; rev:1; metadata:tactic command_and_control, mitre_technique_id T1071.001, confidence Medium, created_at 2026_12_18;)
+
+# ------------------------------------------------------------------------------
+# [CASE01-IOC] HTTP request to confirmed Delivery domain cdn-pkg-update[.]xyz (INC-2026-041)
+# Why     : First-party IOC from INC-2026-041 (C1-4). Matches Delivery traffic
+#           regardless of port (Suricata http.host strips :8080 automatically).
+# Pyramid : Domain Names (short-lived) -> review after 2027-01-17.
+# Tested  : baseline 0 | case01 2 (10.10.20.34: GET .ps1 + POST register) | case02 0 - 2026-12-18 (--runmode single)
+# ------------------------------------------------------------------------------
+alert http $HOME_NET any -> $EXTERNAL_NET any (msg:"SOC-LAB CASE01 Delivery IOC - HTTP request to cdn-pkg-update[.]xyz"; flow:established,to_server; http.host; dotprefix; content:".cdn-pkg-update.xyz"; nocase; endswith; classtype:trojan-activity; priority:1; sid:9000003; rev:1; metadata:tactic command_and_control, mitre_technique_id T1105, mitre_technique_id T1071.001, confidence High, created_at 2026_12_18, review_after 2027_01_17;)
+
+# ------------------------------------------------------------------------------
+# [CASE01-IOC] TLS SNI to confirmed C2 domain sync-edge-metrics[.]net (INC-2026-041)
+# Why     : First-party IOC from INC-2026-041 (C1-6). Scopes all C2 TLS beacons
+#           even when payload is encrypted.
+# Pyramid : Domain Names (short-lived) -> review after 2027-01-17.
+# rev 2   : threshold limit 1 alert / 5 min per (client, server) pair to avoid
+#           beacon alert fatigue. Full session list stays in eve.json (tls)
+#           and Zeek ssl.log for timeline/scoping.
+# Tested  : baseline 0 | case01 2 (14 sessions -> 2 alerts, 10.10.20.34) | case02 0 - 2026-12-18 (--runmode single)
+# ------------------------------------------------------------------------------
+alert tls $HOME_NET any -> $EXTERNAL_NET any (msg:"SOC-LAB CASE01 C2 IOC - TLS SNI sync-edge-metrics[.]net"; flow:established,to_server; tls.sni; dotprefix; content:".sync-edge-metrics.net"; nocase; endswith; threshold:type limit, track by_both, count 1, seconds 300; classtype:trojan-activity; priority:1; sid:9000004; rev:2; metadata:tactic command_and_control, mitre_technique_id T1071.001, mitre_technique_id T1573.002, confidence High, created_at 2026_12_18, review_after 2027_01_17;)
+
+# ------------------------------------------------------------------------------
+# [CASE01-IOC] Self-signed C2 TLS certificate relay-node-09[.]local (INC-2026-041)
+# Why     : First-party certificate IOC (C1-7). Generic self-signed detection
+#           (subject == issuer) cannot be expressed natively in Suricata and is
+#           handled in Zeek ssl.log (validation_status / sni_matches_cert).
+# Pyramid : Network/Host Artifacts (static CN) -> review after 2027-01-17.
+# rev 2   : Header flipped to $EXTERNAL_NET -> $HOME_NET to match from_server
+#           (certificate is sent by the C2 server); threshold as sid 9000004.
+# Tested  : baseline 0 | case01 2 (14 sessions -> 2 alerts, 203.0.113.88 -> 10.10.20.34) | case02 0 - 2026-12-18 (--runmode single)
+# ------------------------------------------------------------------------------
+alert tls $EXTERNAL_NET any -> $HOME_NET any (msg:"SOC-LAB CASE01 C2 IOC - Self-signed TLS cert relay-node-09[.]local"; flow:established,from_server; tls.cert_subject; content:"relay-node-09.local"; nocase; tls.cert_issuer; content:"relay-node-09.local"; nocase; threshold:type limit, track by_both, count 1, seconds 300; classtype:trojan-activity; priority:1; sid:9000005; rev:2; metadata:tactic command_and_control, mitre_technique_id T1587.003, mitre_technique_id T1573.002, confidence High, created_at 2026_12_18, review_after 2027_01_17;)
+
+# ==============================================================================
+# CASE 02 - INC-2026-042 (DNS Tunneling / Exfiltration)
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# [CASE02-BEHAVIOR] DNS TXT query carrying a long, pure-hex label (INC-2026-042)
+# Why     : Behavioral detection, independent of attacker domain.
+#           TXT excludes hex-looking CDN names (A records); pure-hex label
+#           excludes legit TXT (_dmarc / _domainkey / _acme-challenge / SPF).
+# Pyramid : Technique = TTP (T1048.003), but hex charset = Tools tier
+#           (Base32/Base64url encoding would evade).
+# rev 2   : - Dropped content:!"_dmarc." (redundant with pure-hex PCRE).
+#           - Kept DKIM exception as content:!"._domainkey." (some systems
+#             generate long hex selectors).
+#           - PCRE requires even-length hex label >= 16 chars (1 byte = 2 hex).
+#           - threshold both: alert once per source after 3 matches / 5 min.
+# Known   : - Fragment 06 missed by design (14 hex chars < 16): 6/7 data
+#             fragments are enough to detect the incident; lowering = overfit.
+#           - Exfil sessions with < 3 matching fragments do not alert ->
+#             covered by Zeek dns.log (TTLs = 0, unique subdomains) / SIEM.
+#           - Evasion: attacker naming a label "_domainkey" bypasses the
+#             negated content -> covered by Zeek/SIEM, not by more allowlists.
+# rev 3   : bsize:>45 -> bsize:>20. Shortest public query the PCRE can match
+#           is <16 hex>.x.io = 16 + 1 + 4 = 21 bytes (1-char SLD + 2-char ccTLD),
+#           so >20 keeps a cheap pre-PCRE gate without depending on the lab
+#           domain length.
+# rev 4   : classtype policy-violation -> attempted-recon ("Attempted Information
+#           Leak"). Detection logic unchanged. Reason: Wazuh 5.0 standard rules
+#           set the finding level from the classtype TEXT; "Leak" maps to the
+#           standard MEDIUM rule "Attempted information leak or exfiltration",
+#           which fits the behavior and removes the duplicate informational
+#           "uncategorized" finding + the custom SIEM rule (wazuh/README.md).
+# Tested  : baseline 0 | case01 0 | case02 1 (10.10.20.47, fragment 02 at
+#           01:00:41 UTC) - 2026-12-18 (--runmode single); unchanged vs rev 3.
+# ------------------------------------------------------------------------------
+alert dns $HOME_NET any -> any any (msg:"SOC-LAB CASE02 DNS Exfil Behavior - TXT query with long hex label"; flow:to_server; dns.rrtype:TXT; dns.query; bsize:>20; content:!"._domainkey."; nocase; pcre:"/(?:^|\.)(?:[0-9a-f]{2}){8,}\./i"; threshold:type both, track by_src, count 3, seconds 300; classtype:attempted-recon; priority:2; sid:9000101; rev:4; metadata:tactic exfiltration, mitre_technique_id T1048.003, mitre_technique_id T1071.004, confidence Medium, created_at 2026_12_18;)
+
+# ------------------------------------------------------------------------------
+# [CASE02-IOC] DNS query to confirmed exfil domain metrics-relay-cdn[.]info
+# Why     : First-party IOC from INC-2026-042 investigation. Matches all 9
+#           session queries (init, 00-06, fin) -> full timeline & scoping.
+# Pyramid : Domain Names (short-lived) -> review after 2027-01-17.
+# Tested  : baseline 0 | case01 0 | case02 9 (10.10.20.47) - 2026-12-18
+# ------------------------------------------------------------------------------
+alert dns $HOME_NET any -> any any (msg:"SOC-LAB CASE02 DNS Exfil IOC - query to metrics-relay-cdn[.]info"; flow:to_server; dns.query; dotprefix; content:".metrics-relay-cdn.info"; nocase; endswith; classtype:trojan-activity; priority:1; sid:9000102; rev:1; metadata:tactic exfiltration, mitre_technique_id T1048.003, mitre_technique_id T1071.004, confidence High, created_at 2026_12_18, review_after 2027_01_17;)

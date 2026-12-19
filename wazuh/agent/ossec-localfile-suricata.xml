@@ -1,0 +1,30 @@
+<!--
+  Wazuh 5.0 agent: collect the offline lab's Suricata EVE JSON and Zeek dns.log (JSON).
+  Append this block to the AGENT's /var/ossec/etc/ossec.conf (agent paths are
+  unchanged in 5.0; the manager moved to /var/wazuh-manager and /etc/wazuh-manager).
+
+  The agent container mounts the host folders read-only:
+    logs/suricata/replay -> /var/log/suricata-lab/replay
+    logs/zeek/replay     -> /var/log/zeek-lab/replay
+  Lab logs are replayed by APPENDING their lines after the agent is running
+  (see wazuh/README.md), so the agent reads them as new lines.
+
+  Prerequisites (Ruleset management > Standard space, or the Content Manager API):
+    - integration "suricata" enabled
+    - integration "zeek" enabled (its decoders map dns.question.name / type;
+      the Suricata decoder does not map EVE DNS v3 queries)
+  While an integration is disabled, its events are dropped without any message.
+
+  Zeek must write JSON for this feed:  zeek -C -r <pcap> local LogAscii::use_json=T
+-->
+<ossec_config>
+  <localfile>
+    <log_format>json</log_format>
+    <location>/var/log/suricata-lab/replay/eve.json</location>
+  </localfile>
+
+  <localfile>
+    <log_format>json</log_format>
+    <location>/var/log/zeek-lab/replay/dns.log</location>
+  </localfile>
+</ossec_config>

@@ -1,0 +1,85 @@
+{
+  "type": "monitor",
+  "monitor_type": "bucket_level_monitor",
+  "name": "SOC-LAB CASE01 multi-stage activity from one host (delivery + C2)",
+  "enabled": true,
+  "schedule": {
+    "period": {
+      "interval": 1,
+      "unit": "MINUTES"
+    }
+  },
+  "inputs": [
+    {
+      "search": {
+        "indices": [
+          "wazuh-findings-v5-*"
+        ],
+        "query": {
+          "size": 0,
+          "query": {
+            "bool": {
+              "filter": [
+                {
+                  "terms": {
+                    "rule.id": ["9000001", "9000002", "9000003", "9000004"]
+                  }
+                },
+                {
+                  "range": {
+                    "@timestamp": {
+                      "gte": "{{period_end}}||-15m",
+                      "lte": "{{period_end}}",
+                      "format": "epoch_millis"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "aggregations": {
+            "by_host": {
+              "composite": {
+                "sources": [
+                  {
+                    "source_ip": {
+                      "terms": {
+                        "field": "source.ip"
+                      }
+                    }
+                  }
+                ]
+              },
+              "aggs": {
+                "stages": {
+                  "cardinality": {
+                    "field": "rule.id"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "bucket_level_trigger": {
+        "name": "2 or more distinct Case 01 detections from one internal host in 15 minutes",
+        "severity": "1",
+        "condition": {
+          "buckets_path": {
+            "stages": "stages.value"
+          },
+          "parent_bucket_path": "by_host",
+          "script": {
+            "source": "params.stages >= 2",
+            "lang": "painless"
+          }
+        },
+        "actions": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+# ==============================================================================
+# Wazuh 5.0 detection rule (Sigma format + Wazuh extensions)
+# STATUS : DRAFT - NOT YET VALIDATED WITH LOG TEST
+# VERIFY : WCS field for Suricata signature_id (assumed rule.id), integration
+#          name, and logsource.product (see case01-ioc.yml header).
+# Source : suricata/rules/local.rules sid 9000101
+# SUPERSEDED (2026-12-18): sid 9000101 rev 4 uses classtype attempted-recon
+#          ("Attempted Information Leak"). Log test confirms the standard rule
+#          "Suricata alert - Attempted information leak or exfiltration detected"
+#          now matches it at MEDIUM, so this custom rule is DISABLED (keeping it
+#          would add a duplicate finding). Kept for documentation of the MITRE map.
+# ==============================================================================
+enabled: false
+status: experimental
+level: medium
+
+metadata:
+  title: "SOC-LAB CASE02 Behavior - Suricata alert on DNS TXT query with long hex label"
+  author: "Kerios (SOC lab)"
+  date: "2026-12-18"
+  description: >-
+    Keeps the domain-independent DNS exfil behavior alert (sid 9000101) at
+    medium. Suricata already applies threshold type both (3 matches / 5 min per
+    source), so one finding per exfil session is expected. Sessions with fewer
+    than 3 hex fragments do not reach the SIEM through this path; see monitor
+    monitors/case02-dns-unique-txt-subdomains.json.
+  references:
+    - "suricata/rules/local.rules sid 9000101"
+
+logsource:
+  product: "soc-lab-suricata"
+  category: "network"
+
+detection:
+  condition: "selection"
+  selection:
+    wazuh.integration.name: "suricata"
+    rule.id: "9000101"
+
+mitre:
+  tactic:
+    id: ["TA0010", "TA0011"]
+    name: ["Exfiltration", "Command and Control"]
+  technique:
+    id: ["T1048", "T1071"]
+    name: ["Exfiltration Over Alternative Protocol", "Application Layer Protocol"]
+  subtechnique:
+    id: ["T1048.003", "T1071.004"]
+    name: ["Exfiltration Over Unencrypted Non-C2 Protocol", "DNS"]
+
+tags:
+  - "attack.exfiltration"
+  - "attack.t1048.003"
+  - "attack.t1071.004"
+  - "soc-lab.behavior"
+
+falsepositives:
+  - "Systems generating long hex DKIM selectors outside the _domainkey label; encoding other than hex is a known blind spot."

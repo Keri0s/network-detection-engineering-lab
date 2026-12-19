@@ -1,0 +1,56 @@
+# ==============================================================================
+# Wazuh 5.0 detection rule (Sigma format + Wazuh extensions)
+# STATUS : DRAFT - NOT YET VALIDATED WITH LOG TEST
+# VERIFY : WCS field for Suricata signature_id (assumed rule.id), integration
+#          name, and logsource.product (see case01-ioc.yml header).
+# Source : suricata/rules/local.rules sid 9000001, 9000002
+# ==============================================================================
+enabled: true
+status: experimental
+level: medium
+
+metadata:
+  title: "SOC-LAB CASE01 Behavior - Suricata alert on PowerShell delivery or IE6 C2 registration"
+  author: "Kerios (SOC lab)"
+  date: "2026-12-18"
+  description: >-
+    Keeps Suricata behavioral alerts of INC-2026-041 at medium so analysts triage
+    them after confirmed IOCs: PowerShell UA fetching a .ps1 over external HTTP
+    (sid 9000001) and HTTP registration with an obsolete IE6/WinXP UA plus the
+    X-Beacon-Id header (sid 9000002). Combined artifacts, independent of the
+    attacker domain and port.
+  references:
+    - "suricata/rules/local.rules sid 9000001, 9000002"
+
+logsource:
+  product: "soc-lab-suricata"
+  category: "network"
+
+detection:
+  condition: "selection"
+  selection:
+    wazuh.integration.name: "suricata"
+    rule.id:
+      - "9000001"
+      - "9000002"
+
+mitre:
+  tactic:
+    id: ["TA0002", "TA0011"]
+    name: ["Execution", "Command and Control"]
+  technique:
+    id: ["T1059", "T1105", "T1071"]
+    name: ["Command and Scripting Interpreter", "Ingress Tool Transfer", "Application Layer Protocol"]
+  subtechnique:
+    id: ["T1059.001", "T1071.001"]
+    name: ["PowerShell", "Web Protocols"]
+
+tags:
+  - "attack.execution"
+  - "attack.t1059.001"
+  - "attack.t1105"
+  - "attack.t1071.001"
+  - "soc-lab.behavior"
+
+falsepositives:
+  - "Admin or deployment tooling that downloads .ps1 scripts from external HTTP hosts with the default PowerShell UA."

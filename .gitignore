@@ -1,0 +1,54 @@
+# Project rules, local AI agent skills, personal Obsidian study vault & local notes
+AGENTS.md
+.agents/
+.agent/
+notes/
+
+# Local secrets
+.env
+
+# Wazuh 5.0 lab stack (vendored wazuh-docker clone, generated certificates & credentials)
+wazuh/stack/
+
+# Raw / large / sensitive packet captures (lab-generated and third-party datasets)
+# Publish SHA-256 hashes and download instructions instead, e.g. pcaps/SHA256SUMS
+*.pcap
+*.pcapng
+*.cap
+*.pcap.gz
+*.pcapng.gz
+
+# Third-party malware-traffic archives are password-protected and may contain live malware:
+# never commit them, and never extract them on the host
+*.zip
+*.7z
+*.rar
+datasets/
+
+# Files carved from traffic (Zeek extract_files, tshark --export-objects, NetworkMiner)
+extracted/
+extract_files/
+artifacts/
+
+# Generated NSM logs
+logs/*
+!logs/.gitkeep
+!logs/zeek/
+!logs/suricata/
+!logs/tshark/
+logs/zeek/*
+!logs/zeek/.gitkeep
+logs/suricata/*
+!logs/suricata/.gitkeep
+logs/tshark/*
+!logs/tshark/.gitkeep
+
+# Python, editor & OS temporary files
+*.tmp
+*.bak
+*.log
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+Thumbs.db

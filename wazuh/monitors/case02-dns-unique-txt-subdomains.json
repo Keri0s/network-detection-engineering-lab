@@ -1,0 +1,100 @@
+{
+  "type": "monitor",
+  "monitor_type": "bucket_level_monitor",
+  "name": "SOC-LAB CASE02 many unique TXT names under one parent domain from one host (Zeek dns.log)",
+  "enabled": true,
+  "schedule": {
+    "period": {
+      "interval": 1,
+      "unit": "MINUTES"
+    }
+  },
+  "inputs": [
+    {
+      "search": {
+        "indices": [
+          "wazuh-events-v5-security*"
+        ],
+        "query": {
+          "size": 0,
+          "query": {
+            "bool": {
+              "filter": [
+                {
+                  "term": {
+                    "wazuh.integration.name": "zeek"
+                  }
+                },
+                {
+                  "term": {
+                    "dns.question.type": "TXT"
+                  }
+                },
+                {
+                  "range": {
+                    "@timestamp": {
+                      "gte": "{{period_end}}||-5m",
+                      "lte": "{{period_end}}",
+                      "format": "epoch_millis"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "aggregations": {
+            "by_host_parent": {
+              "composite": {
+                "sources": [
+                  {
+                    "source_ip": {
+                      "terms": {
+                        "field": "source.ip"
+                      }
+                    }
+                  },
+                  {
+                    "parent_domain": {
+                      "terms": {
+                        "script": {
+                          "lang": "painless",
+                          "source": "if (doc['dns.question.name'].size() == 0) { return ''; } String n = doc['dns.question.name'].value; int i = n.lastIndexOf('.'); if (i <= 0) { return n; } int j = n.lastIndexOf('.', i - 1); return j < 0 ? n : n.substring(j + 1);"
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "aggs": {
+                "unique_names": {
+                  "cardinality": {
+                    "field": "dns.question.name"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "bucket_level_trigger": {
+        "name": "4 or more unique TXT query names under one parent domain from one host in 5 minutes",
+        "severity": "2",
+        "condition": {
+          "buckets_path": {
+            "unique_names": "unique_names.value"
+          },
+          "parent_bucket_path": "by_host_parent",
+          "script": {
+            "source": "params.unique_names >= 4",
+            "lang": "painless"
+          }
+        },
+        "actions": []
+      }
+    }
+  ]
+}
