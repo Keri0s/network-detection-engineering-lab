@@ -49,7 +49,7 @@ network-detection-engineering-lab/
 
 ## Datasets
 
-Cases 01–02 and the baseline are **synthetic, hand-built lab** captures. All detection results in this repository were measured on these captures only. **Planned next step:** re-test the detections on public datasets (malware-traffic-analysis.net, CIC-Bell-DNS-EXF-2021, CIC-IDS2017).ffic-analysis.net, CIC-Bell-DNS-EXF-2021, CIC-IDS2017). Sources, licences, safety rules and SHA-256 hashes: [docs/datasets.md](docs/datasets.md), [pcaps/SHA256SUMS](pcaps/SHA256SUMS).
+Cases 01–02 and the baseline are **synthetic, hand-built lab** captures. All detection results in this repository were measured on these captures only. **Planned next step:** re-test the detections on public datasets (malware-traffic-analysis.net, CIC-Bell-DNS-EXF-2021, CIC-IDS2017). Sources, licences, safety rules and SHA-256 hashes: [docs/datasets.md](docs/datasets.md), [pcaps/SHA256SUMS](pcaps/SHA256SUMS).
 
 ## Blind Investigation Cases
 
