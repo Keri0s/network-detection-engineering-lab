@@ -17,8 +17,9 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 $files = Get-ChildItem (Join-Path $RepoRoot "logs\tshark") -Filter "real_*_dns_label_features.csv" | Sort-Object Name
 
 $conditions = [ordered]@{
-    "R1 len>=28 + mixed case"      = { param($q) [int]$q.longest_len -ge 28 -and $q.longest_class -eq "base64-like" }
-    "R2 len 16-41 lowercase+digit" = { param($q) $q.longest_class -eq "lower-alnum" -and [int]$q.longest_len -le 41 }
+    "R1 mixed case len>=28"   = { param($q) [int]$q.longest_len -ge 28 -and $q.longest_class -eq "base64-like" }
+    "R1 mixed case len>=32"   = { param($q) [int]$q.longest_len -ge 32 -and $q.longest_class -eq "base64-like" }
+    "R2 Base32 upper len>=24" = { param($q) [int]$q.longest_len -ge 24 -and $q.longest_class -eq "base32" }
 }
 
 $rows = foreach ($f in $files) {

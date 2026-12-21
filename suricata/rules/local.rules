@@ -124,3 +124,56 @@ alert dns $HOME_NET any -> any any (msg:"SOC-LAB CASE02 DNS Exfil Behavior - TXT
 # Tested  : baseline 0 | case01 0 | case02 9 (10.10.20.47) - 2026-12-18
 # ------------------------------------------------------------------------------
 alert dns $HOME_NET any -> any any (msg:"SOC-LAB CASE02 DNS Exfil IOC - query to metrics-relay-cdn[.]info"; flow:to_server; dns.query; dotprefix; content:".metrics-relay-cdn.info"; nocase; endswith; classtype:trojan-activity; priority:1; sid:9000102; rev:1; metadata:tactic exfiltration, mitre_technique_id T1048.003, mitre_technique_id T1071.004, confidence High, created_at 2026_12_18, review_after 2027_01_17;)
+
+# ------------------------------------------------------------------------------
+# [DNS-EXFIL-BEHAVIOR] DNS query with long mixed-case label (Base64/Base64url)
+# Why     : Behavioral detection for case-sensitive encodings (Base64/Base64url)
+#           missed by hex-only rule 9000101. Threshold >=32 chars sits above
+#           Windows/NetBIOS (15 chars) and typical internal CamelCase names while
+#           staying near half of RFC 1035 max label (63 chars) to force smaller
+#           chunks into Zeek/SIEM volume detection. bsize:>36 matches shortest
+#           valid query (<32_char>.x.io = 37 bytes).
+# Pyramid : Technique = TTP (T1048.003), mixed-case charset = Tools tier
+#           (lowercase Base32/hex evades -> covered by 9000101 & Zeek/SIEM).
+# Tested  : baseline 0 | case01 0 | case02 0 | CIC benign 0 / ~22,300 parsed
+#           queries (HOME_NET 192.168.20.0/24) - 2026-12-21 (--runmode single)
+# Real    : CIC-BELL-DNS-EXF-2021 attack TP not yet testable in Suricata
+#           (snaplen 96 bytes). Offline check on visible query prefix: ~99.9%
+#           (misses Base32 init queries, targeted by sid 9000104).
+# Known   : (1) Relies on lowercase-DNS assumption at client -> internal
+#           resolver hop (can FP upstream where DNS 0x20 randomization is active).
+#           (2) Assumes Suricata dns.query buffer preserves original casing
+#           ("literal domain name" in docs) - unverified until TP test on a
+#           full-packet capture containing uppercase letters.
+#           (3) No positive content pre-filter; bsize:>36 skips short names,
+#           but longer queries incur PCRE evaluation overhead.
+#           (4) Misses lowercase-only Base32/hex and <3 queries per 300s.
+# ------------------------------------------------------------------------------
+alert dns $HOME_NET any -> any any (msg:"SOC-LAB DNS Exfil Behavior - query with long mixed-case label"; flow:to_server; dns.query; bsize:>36; pcre:"/(?:^|\.)(?=[^.]*[A-Z])(?=[^.]*[a-z])[A-Za-z0-9_-]{32,}\./"; threshold:type both, track by_src, count 3, seconds 300; classtype:attempted-recon; priority:2; sid:9000103; rev:1; metadata:tactic exfiltration, mitre_technique_id T1048.003, mitre_technique_id T1071.004, confidence Medium, created_at 2026_12_21;)
+
+# ------------------------------------------------------------------------------
+# [DNS-EXFIL-BEHAVIOR] DNS query with long uppercase Base32 label (RFC 4648)
+# Why     : Complements 9000103 by catching uppercase Base32 tunneling and
+#           control/init labels missed by mixed-case matching, while avoiding
+#           lower-alnum CDN/telemetry FP. Threshold >=24 chars (15 raw bytes)
+#           stays above NetBIOS 15-char limit; positive lookahead requires >=1
+#           uppercase letter to skip pure-digit [2-7] IDs. bsize:>28 matches
+#           shortest valid query (<24_char>.x.io = 29 bytes).
+# Pyramid : Technique = TTP (T1048.003), uppercase Base32 charset = Tools tier
+#           (switching to lowercase Base32 evades -> covered by Zeek/SIEM).
+# Tested  : baseline 0 | case01 0 | case02 0 | CIC benign 0 / ~22,300 parsed
+#           queries (HOME_NET 192.168.20.0/24) - 2026-12-21 (--runmode single)
+# Real    : CIC-BELL-DNS-EXF-2021 attack TP not yet testable in Suricata
+#           (snaplen 96 bytes). Offline check on visible query prefix: matches
+#           init queries only.
+# Known   : (1) Relies on lowercase-DNS assumption at client -> internal
+#           resolver hop (can FP upstream under DNS 0x20 randomization).
+#           (2) Assumes Suricata dns.query buffer preserves original casing
+#           ("literal domain name" in docs) - unverified until TP test on a
+#           full-packet capture containing uppercase letters.
+#           (3) No positive content pre-filter; bsize:>28 skips short names,
+#           but longer queries incur PCRE evaluation overhead.
+#           (4) With count 3, standalone Base32 init queries do not fire unless
+#           >=3 matching queries occur within 300s.
+# ------------------------------------------------------------------------------
+alert dns $HOME_NET any -> any any (msg:"SOC-LAB DNS Exfil Behavior - query with long uppercase Base32 label"; flow:to_server; dns.query; bsize:>28; pcre:"/(?:^|\.)(?=[^.]*[A-Z])[A-Z2-7]{24,}\./"; threshold:type both, track by_src, count 3, seconds 300; classtype:attempted-recon; priority:2; sid:9000104; rev:1; metadata:tactic exfiltration, mitre_technique_id T1048.003, mitre_technique_id T1071.004, confidence Medium, created_at 2026_12_21;)
