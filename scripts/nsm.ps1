@@ -7,6 +7,11 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$Pcap,
 
+    # Suricata HOME_NET. Default is the lab network; set it per dataset
+    # (a wrong HOME_NET silently yields 0 alerts on both attack and benign data).
+    [ValidatePattern('^\[?[0-9a-fA-F:.,/!\[\] ]+\]?$')]
+    [string]$HomeNet = "10.10.20.0/24",
+
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$ExtraArgs
 )
@@ -41,8 +46,11 @@ try {
             if (-not (Test-Path $OutDir)) {
                 New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
             }
+            $HomeNetValue = $HomeNet.Trim()
+            if (-not $HomeNetValue.StartsWith("[")) { $HomeNetValue = "[$HomeNetValue]" }
+            Write-Host "[*] Suricata HOME_NET = $HomeNetValue"
             $SuriArgs = @(
-                "--set", "vars.address-groups.HOME_NET=[10.10.20.0/24]",
+                "--set", "vars.address-groups.HOME_NET=$HomeNetValue",
                 "--set", "app-layer.protocols.tls.ja3-fingerprints=yes",
                 "--set", "app-layer.protocols.tls.ja4-fingerprints=yes",
                 "-S", "/rules/local.rules",

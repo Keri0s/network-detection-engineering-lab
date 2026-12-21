@@ -15,10 +15,36 @@ Get-FileHash pcaps\*.pcap -Algorithm SHA256   # compare with pcaps/SHA256SUMS
 | Validates | Dataset | Size (approx.) | Licence / terms |
 | :--- | :--- | :--- | :--- |
 | Case 01 (HTTP/TLS delivery and C2) | [malware-traffic-analysis.net — 2025-01-22 "Download from Fake Software Site"](https://www.malware-traffic-analysis.net/2025/01/22/index.html) | 20.5 MB zip | Free for training and research, use at your own risk (see the site's [about page](https://www.malware-traffic-analysis.net/about.html)). Do not re-host the files. |
-| Case 02 (DNS exfiltration) | [CIC-Bell-DNS-EXF-2021](https://www.unb.ca/cic/datasets/dns-exf-2021.html) — start with the **light attack** captures | ~21 MB attack + benign DNS | Redistribution allowed **with citation** (Mahdavifar et al., ICCNS 2021). |
+| Case 02 (DNS exfiltration) — **name features only** (96-byte snaplen, see finding below) | [CIC-Bell-DNS-EXF-2021](https://www.unb.ca/cic/datasets/dns-exf-2021.html) — start with the **light attack** captures | ~21 MB attack + benign DNS | Redistribution allowed **with citation** (Mahdavifar et al., ICCNS 2021). |
 | 0 FP baseline (real benign traffic) | CIC-Bell-DNS-EXF-2021 **benign** captures (for DNS rules) and [CIC-IDS2017](https://www.unb.ca/cic/datasets/ids-2017.html) **Monday** (benign-only day, for HTTP/TLS rules) | Monday pcap is several GB | Citation required (Sharafaldin et al., ICISSP 2018). |
 
 Not chosen: CTU-13 (its public pcaps are truncated to headers, so DNS names, HTTP and TLS fields that the rules match on are missing).
+
+> **Check the snapshot length before using any capture:** `.\scripts\nsm.ps1 -Tool capinfos -Pcap <file>.pcap`
+> (look at *Packet size limit*). A small snaplen means Suricata and Zeek drop the packets as truncated.
+
+### Finding: CIC-Bell-DNS-EXF-2021 PCAPs are truncated (2026-12-21)
+
+- All 7 light-day PCAPs (6 attack files + `benign.pcap`) have a **96-byte snapshot length**.
+- Effect on Suricata 8.0.8: almost every DNS packet to the exfil server is decoded as a truncated
+  packet (`ipv4.trunc_pkt` 7,091 / `ipv6.trunc_pkt` 4,934 on `light_text`) and never parsed as DNS
+  (8 DNS transactions parsed, against 2,489 queries seen by tshark). **0 alerts on these files is a
+  measurement artifact, not a detection result** — on both the attack and the benign side.
+- Usable for: **name-feature analysis only** (about the first 42 characters of each query name,
+  parsed from the raw UDP bytes by `scripts/dns-label-profile.ps1`). Not usable for: Suricata or
+  Zeek rule runs, record type (QTYPE is cut off), parent-domain grouping (the end of the name is cut off).
+- Network: victim `192.168.20.38`, exfil DNS server `192.168.20.72` (inside the LAN), benign
+  resolver `8.8.8.8` → run with `-HomeNet "192.168.20.0/24"`.
+- Feature results (`scripts/measure-dns-conditions.ps1`, queries from the victim):
+
+  | Condition on the longest visible label | Attack (6 files, 28,719 queries to `.72`) | Benign (22,105 queries) |
+  | :--- | :--- | :--- |
+  | Rule 9000101 label test (even-length pure hex ≥ 16) | **0 (0 %)** — the tool encodes data as Base64-like labels | 0 (0 %) |
+  | Length ≥ 28 and mixed upper/lower case | 28,696 (99.9 %); misses only the Base32 `init` queries | 0 (0 %) |
+  | Length 16–41, lowercase letters and digits only | 0 (0 %) | 1,718 (7.8 %) |
+
+  Attack label lengths are **lower bounds** (cut at the snaplen); the 28-character minimum comes
+  from the truncation, not from the tool.
 
 ## 3. Safety rules for third-party captures
 

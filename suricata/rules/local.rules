@@ -108,6 +108,11 @@ alert tls $EXTERNAL_NET any -> $HOME_NET any (msg:"SOC-LAB CASE01 C2 IOC - Self-
 #           "uncategorized" finding + the custom SIEM rule (wazuh/README.md).
 # Tested  : baseline 0 | case01 0 | case02 1 (10.10.20.47, fragment 02 at
 #           01:00:41 UTC) - 2026-12-18 (--runmode single); unchanged vs rev 3.
+# Real    : CIC-Bell-DNS-EXF-2021 light (2026-12-21). PCAPs have a 96-byte snaplen,
+#           so Suricata cannot parse them; label test measured offline on the visible
+#           name prefix (scripts/dns-label-profile.ps1): 0 / 28,719 attack queries,
+#           0 / 22,105 benign. The tool uses Base64-like labels -> confirms the
+#           encoding blind spot above on real attack traffic.
 # ------------------------------------------------------------------------------
 alert dns $HOME_NET any -> any any (msg:"SOC-LAB CASE02 DNS Exfil Behavior - TXT query with long hex label"; flow:to_server; dns.rrtype:TXT; dns.query; bsize:>20; content:!"._domainkey."; nocase; pcre:"/(?:^|\.)(?:[0-9a-f]{2}){8,}\./i"; threshold:type both, track by_src, count 3, seconds 300; classtype:attempted-recon; priority:2; sid:9000101; rev:4; metadata:tactic exfiltration, mitre_technique_id T1048.003, mitre_technique_id T1071.004, confidence Medium, created_at 2026_12_18;)
 
