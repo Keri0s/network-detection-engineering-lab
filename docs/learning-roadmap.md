@@ -17,7 +17,7 @@ Chương trình tích hợp **Nền tảng Mạng chuẩn CCNA-core** với **Ph
 | **Module 04** | Layer 7 DNS Deep Dive + **Thực chiến Pha 2 (Case 02 Blind PCAP)** | `[x]` | `[x]` | `[x]` | `[x]` | Hoàn thành |
 | **Module 05** | Layer 7 HTTP, TLS/PKI, JA3/JA4 & East-West Protocols (`SMB/RDP/SSH/Kerberos`) | `[x]` | `[x]` | `[x]` | `[x]` | Hoàn thành |
 | **Module 06** | Cisco IOS ACL (`in`/`out`), Proxy/VPN, OSPF/BGP & Cross-Map Palo Alto / Fortinet | `[x]` | `[x]` | `[x]` | `[x]` | Hoàn thành |
-| **Module 07** | **SOC Capstone**: Suricata Rules (`0 FP`), Wazuh `eve.json` & PICERL Report | `[x]` | `[x]` | `[x]` | `[ ]` | Chờ Exit Check |
+| **Module 07** | **SOC Capstone**: Suricata Rules (`0 FP`), Wazuh `eve.json` & PICERL Report | `[x]` | `[x]` | `[x]` | `[x]` | Hoàn thành |
 | **Module 08** | *(Mở rộng — CCNA sâu)* STP, EtherChannel, OSPF Multi-Area, HSRP, Wireless | `[ ]` | `[ ]` | `[ ]` | `[ ]` | Tùy chọn |
 
 ---
