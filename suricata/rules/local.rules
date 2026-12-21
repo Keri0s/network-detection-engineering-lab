@@ -137,14 +137,15 @@ alert dns $HOME_NET any -> any any (msg:"SOC-LAB CASE02 DNS Exfil IOC - query to
 #           (lowercase Base32/hex evades -> covered by 9000101 & Zeek/SIEM).
 # Tested  : baseline 0 | case01 0 | case02 0 | CIC benign 0 / ~22,300 parsed
 #           queries (HOME_NET 192.168.20.0/24) - 2026-12-21 (--runmode single)
+#           Synthetic: scripts/gen_dns_test_pcap.py + check-synthetic-dns.ps1 ->
+#           12/12 boundary cases pass (2026-12-21, full packets, Suricata 8.0.8).
 # Real    : CIC-BELL-DNS-EXF-2021 attack TP not yet testable in Suricata
 #           (snaplen 96 bytes). Offline check on visible query prefix: ~99.9%
 #           (misses Base32 init queries, targeted by sid 9000104).
 # Known   : (1) Relies on lowercase-DNS assumption at client -> internal
 #           resolver hop (can FP upstream where DNS 0x20 randomization is active).
-#           (2) Assumes Suricata dns.query buffer preserves original casing
-#           ("literal domain name" in docs) - unverified until TP test on a
-#           full-packet capture containing uppercase letters.
+#           (2) Relies on Suricata dns.query preserving the original casing:
+#           verified 2026-12-21 (synthetic test, uppercase-dependent cases fire).
 #           (3) No positive content pre-filter; bsize:>36 skips short names,
 #           but longer queries incur PCRE evaluation overhead.
 #           (4) Misses lowercase-only Base32/hex and <3 queries per 300s.
@@ -163,14 +164,15 @@ alert dns $HOME_NET any -> any any (msg:"SOC-LAB DNS Exfil Behavior - query with
 #           (switching to lowercase Base32 evades -> covered by Zeek/SIEM).
 # Tested  : baseline 0 | case01 0 | case02 0 | CIC benign 0 / ~22,300 parsed
 #           queries (HOME_NET 192.168.20.0/24) - 2026-12-21 (--runmode single)
+#           Synthetic: scripts/gen_dns_test_pcap.py + check-synthetic-dns.ps1 ->
+#           12/12 boundary cases pass (2026-12-21, full packets, Suricata 8.0.8).
 # Real    : CIC-BELL-DNS-EXF-2021 attack TP not yet testable in Suricata
 #           (snaplen 96 bytes). Offline check on visible query prefix: matches
 #           init queries only.
 # Known   : (1) Relies on lowercase-DNS assumption at client -> internal
 #           resolver hop (can FP upstream under DNS 0x20 randomization).
-#           (2) Assumes Suricata dns.query buffer preserves original casing
-#           ("literal domain name" in docs) - unverified until TP test on a
-#           full-packet capture containing uppercase letters.
+#           (2) Relies on Suricata dns.query preserving the original casing:
+#           verified 2026-12-21 (synthetic test, uppercase-dependent cases fire).
 #           (3) No positive content pre-filter; bsize:>28 skips short names,
 #           but longer queries incur PCRE evaluation overhead.
 #           (4) With count 3, standalone Base32 init queries do not fire unless

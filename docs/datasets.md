@@ -45,6 +45,25 @@ Not chosen: CTU-13 (its public pcaps are truncated to headers, so DNS names, HTT
 
   Attack label lengths are **lower bounds** (cut at the snaplen); the 28-character minimum comes
   from the truncation, not from the tool.
+- Rules written from this analysis: **9000103** (mixed-case label ≥ 32) and **9000104** (uppercase
+  Base32 label ≥ 24). Suricata run on the CIC benign capture: **0 alerts on 22,302 parsed DNS
+  requests**. Attack-side TP could not be run in Suricata (truncation).
+
+## 2b. Synthetic rule unit test (full packets)
+
+Because the public attack PCAPs are truncated, the rule mechanics are checked on a generated capture
+(no network, no third-party tools):
+
+```powershell
+python scripts\gen_dns_test_pcap.py      # writes pcaps/synthetic_dns_rule_tests.pcap (git-ignored)
+.\scripts\check-synthetic-dns.ps1         # runs Suricata and compares with the expected result per case
+```
+
+12 cases, one source IP each: length and `bsize` boundaries (31/32, 23/24 characters; 37 and 29-byte
+names), invalid characters (`+`, `0/1/8`), digit-only labels, lowercase Base32 (known evasion) and the
+`threshold count 3` limit. Result on 2026-12-21: **12/12 pass**. This also confirms that Suricata's
+`dns.query` buffer keeps the original letter case. It tests rule logic only, not how a real tunneling
+tool behaves.
 
 ## 3. Safety rules for third-party captures
 
