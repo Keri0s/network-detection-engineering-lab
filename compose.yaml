@@ -1,6 +1,7 @@
 services:
   zeek:
-    image: public.ecr.aws/zeek/zeek:latest
+    # Zeek 9.0.2, pinned by digest (was :latest)
+    image: public.ecr.aws/zeek/zeek@sha256:3e411089767bdcb3c5e6c07c1326d8bbad95a7a5515c7fc345ca48373ca66366
     profiles: ["nsm"]
     network_mode: "none"
     volumes:
@@ -9,7 +10,8 @@ services:
     working_dir: /logs/zeek
 
   suricata:
-    image: quay.io/jasonish/suricata:latest
+    # Suricata 8.0.8, pinned by digest (rules need Suricata >= 8.0: dns.rrtype, DNS EVE v3)
+    image: quay.io/jasonish/suricata@sha256:5efa4ec213c6f2e9484e18bbafe0ed051781983a833fcc5d660f80bc5a4cd629
     profiles: ["nsm"]
     network_mode: "none"
     volumes:

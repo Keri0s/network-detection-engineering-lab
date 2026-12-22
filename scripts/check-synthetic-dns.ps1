@@ -37,3 +37,5 @@ $rows = foreach ($c in $Expected) {
 }
 $rows | Format-Table -AutoSize | Out-String -Width 220 | Write-Host
 Write-Host ("[=] {0}/{1} cases passed; {2} alert(s) from SOC-LAB DNS rules" -f $pass, $Expected.Count, $alerts.Count)
+if ($pass -ne $Expected.Count) { exit 1 }
+exit 0

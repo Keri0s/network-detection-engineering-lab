@@ -30,6 +30,10 @@ Not chosen: CTU-13 (its public pcaps are truncated to headers, so DNS names, HTT
   packet (`ipv4.trunc_pkt` 7,091 / `ipv6.trunc_pkt` 4,934 on `light_text`) and never parsed as DNS
   (8 DNS transactions parsed, against 2,489 queries seen by tshark). **0 alerts on these files is a
   measurement artifact, not a detection result** — on both the attack and the benign side.
+- **Longest name Suricata can parse here: 36 characters** (96 − 14 Ethernet − 20 IPv4 − 8 UDP −
+  12 DNS header = 42 bytes for name + terminator + QTYPE/QCLASS). Verified: of 22,302 benign DNS
+  requests Suricata parsed, the longest name is 36 characters. Any rule that needs a longer name
+  (for example `bsize:>36`) **cannot fire on this dataset**, whatever its logic.
 - Usable for: **name-feature analysis only** (about the first 42 characters of each query name,
   parsed from the raw UDP bytes by `scripts/dns-label-profile.ps1`). Not usable for: Suricata or
   Zeek rule runs, record type (QTYPE is cut off), parent-domain grouping (the end of the name is cut off).
@@ -37,7 +41,7 @@ Not chosen: CTU-13 (its public pcaps are truncated to headers, so DNS names, HTT
   resolver `8.8.8.8` → run with `-HomeNet "192.168.20.0/24"`.
 - Feature results (`scripts/measure-dns-conditions.ps1`, queries from the victim):
 
-  | Condition on the longest visible label | Attack (6 files, 28,719 queries to `.72`) | Benign (22,105 queries) |
+  | Condition on the longest visible label | Attack (6 files, 28,719 queries to `.72`) | Benign (22,105 queries; 8 names cut by the snaplen) |
   | :--- | :--- | :--- |
   | Rule 9000101 label test (even-length pure hex ≥ 16) | **0 (0 %)** — the tool encodes data as Base64-like labels | 0 (0 %) |
   | Length ≥ 28 and mixed upper/lower case | 28,696 (99.9 %); misses only the Base32 `init` queries | 0 (0 %) |
@@ -46,8 +50,13 @@ Not chosen: CTU-13 (its public pcaps are truncated to headers, so DNS names, HTT
   Attack label lengths are **lower bounds** (cut at the snaplen); the 28-character minimum comes
   from the truncation, not from the tool.
 - Rules written from this analysis: **9000103** (mixed-case label ≥ 32) and **9000104** (uppercase
-  Base32 label ≥ 24). Suricata run on the CIC benign capture: **0 alerts on 22,302 parsed DNS
-  requests**. Attack-side TP could not be run in Suricata (truncation).
+  Base32 label ≥ 24).
+  - **In-sample:** both rules were designed on these same files, so the attack hit rate above is not
+    an independent evaluation. A held-out dataset is still needed.
+  - **Benign evidence = the offline feature analysis** (0 of 22,105). The Suricata run on the benign
+    capture (0 alerts) proves nothing for `9000103` (needs ≥ 37-character names, none parsable) and
+    very little for `9000104` (only 202 parsed names are ≥ 29 characters).
+  - Attack-side true positives could not be run in Suricata (truncation).
 
 ## 2b. Synthetic rule unit test (full packets)
 
@@ -59,9 +68,11 @@ python scripts\gen_dns_test_pcap.py      # writes pcaps/synthetic_dns_rule_tests
 .\scripts\check-synthetic-dns.ps1         # runs Suricata and compares with the expected result per case
 ```
 
-12 cases, one source IP each: length and `bsize` boundaries (31/32, 23/24 characters; 37 and 29-byte
-names), invalid characters (`+`, `0/1/8`), digit-only labels, lowercase Base32 (known evasion) and the
-`threshold count 3` limit. Result on 2026-12-21: **12/12 pass**. This also confirms that Suricata's
+15 cases, one source IP each: length and `bsize` boundaries (31/32, 23/24 characters; 37 and 29-byte
+names), invalid characters (`+`, `0/1/8`), digit-only labels, lowercase Base32 (known evasion), the
+`threshold count 3` limit, and **DNS 0x20**: case-randomized upstream queries sent by the resolver
+(`DNS_SERVERS`) must not fire, while the same label from a client must. Result on 2026-12-21:
+**15/15 pass**; the script exits 1 on any failure. This also confirms that Suricata's
 `dns.query` buffer keeps the original letter case. It tests rule logic only, not how a real tunneling
 tool behaves.
 

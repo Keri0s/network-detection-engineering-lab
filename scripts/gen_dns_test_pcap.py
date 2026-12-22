@@ -64,7 +64,22 @@ CASES = [
     ("R2-N2", None, "30-char uppercase label containing 0, 1, 8 (not Base32)", "A", 3, lambda: b32(27) + "018", "exfil-test.example"),
     ("R2-N3", None, "24-char label of digits 2-7 only (no letter)", "A", 3, lambda: "".join(rng.choice("234567") for _ in range(24)), "exfil-test.example"),
     ("R2-N4", None, "30-char lowercase Base32 (known evasion, documented in Known)", "A", 3, lambda: b32(30).lower(), "exfil-test.example"),
+    # --- DNS 0x20: resolver upstream queries must be ignored (source excludes $DNS_SERVERS)
+    ("R1-N5", None, "resolver 10.10.20.10 upstream query, 40-char CDN label with 0x20 case randomization", "A", 3, lambda: dns0x20(lower_alnum(40)), "cdn-test.example"),
+    ("R1-P3", 9000103, "control: same 0x20-style label sent by a client (shows the source exclusion is what suppresses R1-N5)", "A", 3, lambda: dns0x20(lower_alnum(40)), "cdn-test.example"),
+    ("R2-N5", None, "resolver 10.10.20.10 upstream query, 30-char uppercase Base32-shaped label", "A", 3, lambda: b32(30), "cdn-test.example"),
 ]
+
+# Cases whose packets are sent by the internal resolver to an external authoritative server.
+UPSTREAM = {"R1-N5": ("10.10.20.10", "198.51.100.53"), "R2-N5": ("10.10.20.10", "198.51.100.53")}
+
+
+def dns0x20(name):
+    """Randomize letter case the way a recursive resolver does for DNS 0x20 (anti-spoofing)."""
+    while True:
+        s = "".join(c.upper() if c.isalpha() and rng.random() < 0.5 else c for c in name)
+        if any(c.isupper() for c in s) and any(c.islower() for c in s):
+            return s
 
 
 def ip_bytes(ip):
@@ -104,13 +119,13 @@ def main():
     plan, packets = [], []
     t0 = 1797000000.0                  # fixed epoch -> reproducible timestamps
     for i, (cid, sid, reason, qtype, reps, label_fn, parent) in enumerate(CASES):
-        src = f"10.10.20.{150 + i}"
+        src, dst = UPSTREAM.get(cid, (f"10.10.20.{150 + i}", RESOLVER))
         plan.append({"case": cid, "src": src, "expect_sid": sid or "", "reason": reason})
         for r in range(reps):
             name = f"{label_fn()}.{parent}"
             ts = t0 + i * 400 + r * 5      # cases 400 s apart, queries 5 s apart (< 300 s window)
             payload = dns_query(0x1000 + i * 16 + r, name, qtype)
-            packets.append((ts, frame(src, RESOLVER, 40000 + i * 16 + r, payload, 100 + i * 16 + r)))
+            packets.append((ts, frame(src, dst, 40000 + i * 16 + r, payload, 100 + i * 16 + r)))
 
     EXPECTED.parent.mkdir(parents=True, exist_ok=True)
     with EXPECTED.open("w", newline="", encoding="utf-8") as fh:

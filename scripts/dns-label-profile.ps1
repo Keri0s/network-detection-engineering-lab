@@ -55,10 +55,10 @@ $rows = foreach ($line in Get-Content $Raw) {
     if ($bytes.Count -lt 13) { continue }
     if (($bytes[2] -band 0x80) -ne 0) { continue }          # QR bit set -> response, skip
 
-    $pos = 12; $labels = @(); $cut = $false
+    $pos = 12; $labels = @(); $cut = $false; $terminated = $false
     while ($pos -lt $bytes.Count) {
         $len = [int]$bytes[$pos]
-        if ($len -eq 0) { break }
+        if ($len -eq 0) { $terminated = $true; break }
         if ($len -ge 0xC0) { break }                          # compression pointer (not expected in queries)
         $end = $pos + 1 + $len
         if ($end -gt $bytes.Count) {                          # label cut by snaplen
@@ -69,6 +69,9 @@ $rows = foreach ($line in Get-Content $Raw) {
         $pos = $end
     }
     if (-not $labels) { continue }
+    # A name that runs to the end of the captured bytes without its 0x00 terminator is
+    # also truncated, even when the last visible label happens to end exactly there.
+    if (-not $terminated -and -not $cut) { $cut = $true }
 
     $complete = if ($cut) { @($labels | Select-Object -SkipLast 1) } else { $labels }
     $longest = $labels | Sort-Object Length -Descending | Select-Object -First 1

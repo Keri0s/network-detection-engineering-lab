@@ -24,5 +24,5 @@ flowchart LR
 ## Methodology Alignment
 
 - **SANS PICERL**: Preparation (offline isolated NSM stack), Identification (Zeek metadata + `tshark` deep dive), Containment / Eradication / Recovery recommendations, and Lessons Learned (custom Suricata rules verified at `0` False Positives).
-- **Pyramid of Pain**: Custom Suricata signatures prioritize protocol artifacts, header anomalies, JA3/TLS behavior, and DNS structural patterns over volatile single-IP indicators.
+- **Pyramid of Pain**: Custom Suricata signatures prioritize protocol artifacts (HTTP user agent, custom header, URI), TLS certificate and SNI artifacts, and DNS structural patterns over volatile single-IP indicators. JA3/JA4 fingerprints are used during investigation and in the reports; no rule matches on them yet.
 - **MITRE ATT&CK**: Findings and detection rules map to relevant techniques (e.g., `T1071`, `T1105`, `T1048`, `T1573`).

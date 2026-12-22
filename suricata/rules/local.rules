@@ -113,8 +113,12 @@ alert tls $EXTERNAL_NET any -> $HOME_NET any (msg:"SOC-LAB CASE01 C2 IOC - Self-
 #           name prefix (scripts/dns-label-profile.ps1): 0 / 28,719 attack queries,
 #           0 / 22,105 benign. The tool uses Base64-like labels -> confirms the
 #           encoding blind spot above on real attack traffic.
+# Source  : [$HOME_NET,!$DNS_SERVERS] (rev 5) - the internal resolver is not inspected as a
+#           source: its upstream queries may use DNS 0x20 case randomization and
+#           would re-attribute alerts to the resolver. Set DNS_SERVERS per network
+#           (nsm.ps1 -DnsServers; Suricata's default $HOME_NET would exclude all clients).
 # ------------------------------------------------------------------------------
-alert dns $HOME_NET any -> any any (msg:"SOC-LAB CASE02 DNS Exfil Behavior - TXT query with long hex label"; flow:to_server; dns.rrtype:TXT; dns.query; bsize:>20; content:!"._domainkey."; nocase; pcre:"/(?:^|\.)(?:[0-9a-f]{2}){8,}\./i"; threshold:type both, track by_src, count 3, seconds 300; classtype:attempted-recon; priority:2; sid:9000101; rev:4; metadata:tactic exfiltration, mitre_technique_id T1048.003, mitre_technique_id T1071.004, confidence Medium, created_at 2026_12_18;)
+alert dns [$HOME_NET,!$DNS_SERVERS] any -> any any (msg:"SOC-LAB CASE02 DNS Exfil Behavior - TXT query with long hex label"; flow:to_server; dns.rrtype:TXT; dns.query; bsize:>20; content:!"._domainkey."; nocase; pcre:"/(?:^|\.)(?:[0-9a-f]{2}){8,}\./i"; threshold:type both, track by_src, count 3, seconds 300; classtype:attempted-recon; priority:2; sid:9000101; rev:5; metadata:tactic exfiltration, mitre_technique_id T1048.003, mitre_technique_id T1071.004, confidence Medium, created_at 2026_12_18;)
 
 # ------------------------------------------------------------------------------
 # [CASE02-IOC] DNS query to confirmed exfil domain metrics-relay-cdn[.]info
@@ -122,8 +126,12 @@ alert dns $HOME_NET any -> any any (msg:"SOC-LAB CASE02 DNS Exfil Behavior - TXT
 #           session queries (init, 00-06, fin) -> full timeline & scoping.
 # Pyramid : Domain Names (short-lived) -> review after 2027-01-17.
 # Tested  : baseline 0 | case01 0 | case02 9 (10.10.20.47) - 2026-12-18
+# Source  : [$HOME_NET,!$DNS_SERVERS] (rev 2) - the internal resolver is not inspected as a
+#           source: its upstream queries may use DNS 0x20 case randomization and
+#           would re-attribute alerts to the resolver. Set DNS_SERVERS per network
+#           (nsm.ps1 -DnsServers; Suricata's default $HOME_NET would exclude all clients).
 # ------------------------------------------------------------------------------
-alert dns $HOME_NET any -> any any (msg:"SOC-LAB CASE02 DNS Exfil IOC - query to metrics-relay-cdn[.]info"; flow:to_server; dns.query; dotprefix; content:".metrics-relay-cdn.info"; nocase; endswith; classtype:trojan-activity; priority:1; sid:9000102; rev:1; metadata:tactic exfiltration, mitre_technique_id T1048.003, mitre_technique_id T1071.004, confidence High, created_at 2026_12_18, review_after 2027_01_17;)
+alert dns [$HOME_NET,!$DNS_SERVERS] any -> any any (msg:"SOC-LAB CASE02 DNS Exfil IOC - query to metrics-relay-cdn[.]info"; flow:to_server; dns.query; dotprefix; content:".metrics-relay-cdn.info"; nocase; endswith; classtype:trojan-activity; priority:1; sid:9000102; rev:2; metadata:tactic exfiltration, mitre_technique_id T1048.003, mitre_technique_id T1071.004, confidence High, created_at 2026_12_18, review_after 2027_01_17;)
 
 # ------------------------------------------------------------------------------
 # [DNS-EXFIL-BEHAVIOR] DNS query with long mixed-case label (Base64/Base64url)
@@ -135,22 +143,27 @@ alert dns $HOME_NET any -> any any (msg:"SOC-LAB CASE02 DNS Exfil IOC - query to
 #           valid query (<32_char>.x.io = 37 bytes).
 # Pyramid : Technique = TTP (T1048.003), mixed-case charset = Tools tier
 #           (lowercase Base32/hex evades -> covered by 9000101 & Zeek/SIEM).
-# Tested  : baseline 0 | case01 0 | case02 0 | CIC benign 0 / ~22,300 parsed
-#           queries (HOME_NET 192.168.20.0/24) - 2026-12-21 (--runmode single)
-#           Synthetic: scripts/gen_dns_test_pcap.py + check-synthetic-dns.ps1 ->
-#           12/12 boundary cases pass (2026-12-21, full packets, Suricata 8.0.8).
-# Real    : CIC-BELL-DNS-EXF-2021 attack TP not yet testable in Suricata
-#           (snaplen 96 bytes). Offline check on visible query prefix: ~99.9%
-#           (misses Base32 init queries, targeted by sid 9000104).
-# Known   : (1) Relies on lowercase-DNS assumption at client -> internal
+# Tested  : baseline 0 | case01 0 | case02 0 - 2026-12-21 (--runmode single).
+#           Synthetic (full packets): 15/15 DNS rule cases pass, incl. 31/32-char
+#           and 37-byte bsize boundaries and resolver DNS 0x20 (no fire).
+# Real    : CIC-Bell-DNS-EXF-2021, IN-SAMPLE (rule designed on this data):
+#           offline name-prefix analysis ~99.9% of 28,719 attack queries, 0 of
+#           22,105 benign. A Suricata run on these PCAPs CANNOT test this rule:
+#           snaplen 96 B -> parsed names are at most 36 chars, rule needs >= 37.
+#           Suricata TP on real untruncated attack traffic: NOT TESTED.
+# Known   : (1) Relies on clients sending lowercase names (0 uppercase in 22,083 CIC benign queries from ONE host) at client -> internal
 #           resolver hop (can FP upstream where DNS 0x20 randomization is active).
 #           (2) Relies on Suricata dns.query preserving the original casing:
 #           verified 2026-12-21 (synthetic test, uppercase-dependent cases fire).
 #           (3) No positive content pre-filter; bsize:>36 skips short names,
 #           but longer queries incur PCRE evaluation overhead.
 #           (4) Misses lowercase-only Base32/hex and <3 queries per 300s.
+# Source  : [$HOME_NET,!$DNS_SERVERS] (rev 2) - the internal resolver is not inspected as a
+#           source: its upstream queries may use DNS 0x20 case randomization and
+#           would re-attribute alerts to the resolver. Set DNS_SERVERS per network
+#           (nsm.ps1 -DnsServers; Suricata's default $HOME_NET would exclude all clients).
 # ------------------------------------------------------------------------------
-alert dns $HOME_NET any -> any any (msg:"SOC-LAB DNS Exfil Behavior - query with long mixed-case label"; flow:to_server; dns.query; bsize:>36; pcre:"/(?:^|\.)(?=[^.]*[A-Z])(?=[^.]*[a-z])[A-Za-z0-9_-]{32,}\./"; threshold:type both, track by_src, count 3, seconds 300; classtype:attempted-recon; priority:2; sid:9000103; rev:1; metadata:tactic exfiltration, mitre_technique_id T1048.003, mitre_technique_id T1071.004, confidence Medium, created_at 2026_12_21;)
+alert dns [$HOME_NET,!$DNS_SERVERS] any -> any any (msg:"SOC-LAB DNS Exfil Behavior - query with long mixed-case label"; flow:to_server; dns.query; bsize:>36; pcre:"/(?:^|\.)(?=[^.]*[A-Z])(?=[^.]*[a-z])[A-Za-z0-9_-]{32,}\./"; threshold:type both, track by_src, count 3, seconds 300; classtype:attempted-recon; priority:2; sid:9000103; rev:2; metadata:tactic exfiltration, mitre_technique_id T1048.003, mitre_technique_id T1071.004, confidence Medium, created_at 2026_12_21;)
 
 # ------------------------------------------------------------------------------
 # [DNS-EXFIL-BEHAVIOR] DNS query with long uppercase Base32 label (RFC 4648)
@@ -162,14 +175,15 @@ alert dns $HOME_NET any -> any any (msg:"SOC-LAB DNS Exfil Behavior - query with
 #           shortest valid query (<24_char>.x.io = 29 bytes).
 # Pyramid : Technique = TTP (T1048.003), uppercase Base32 charset = Tools tier
 #           (switching to lowercase Base32 evades -> covered by Zeek/SIEM).
-# Tested  : baseline 0 | case01 0 | case02 0 | CIC benign 0 / ~22,300 parsed
-#           queries (HOME_NET 192.168.20.0/24) - 2026-12-21 (--runmode single)
-#           Synthetic: scripts/gen_dns_test_pcap.py + check-synthetic-dns.ps1 ->
-#           12/12 boundary cases pass (2026-12-21, full packets, Suricata 8.0.8).
-# Real    : CIC-BELL-DNS-EXF-2021 attack TP not yet testable in Suricata
-#           (snaplen 96 bytes). Offline check on visible query prefix: matches
-#           init queries only.
-# Known   : (1) Relies on lowercase-DNS assumption at client -> internal
+# Tested  : baseline 0 | case01 0 | case02 0 - 2026-12-21 (--runmode single).
+#           Synthetic (full packets): 15/15 DNS rule cases pass, incl. 23/24-char
+#           and 29-byte bsize boundaries and resolver DNS 0x20 (no fire).
+# Real    : CIC-Bell-DNS-EXF-2021, IN-SAMPLE (rule designed on this data):
+#           offline name-prefix analysis matches only the Base32 init queries
+#           (16 of 28,719), 0 of 22,105 benign. Suricata benign run (0 alerts) is
+#           weak evidence: snaplen 96 B -> only 202 parsed names reach 29 chars.
+#           Suricata TP on real untruncated attack traffic: NOT TESTED.
+# Known   : (1) Relies on clients sending lowercase names (0 uppercase in 22,083 CIC benign queries from ONE host) at client -> internal
 #           resolver hop (can FP upstream under DNS 0x20 randomization).
 #           (2) Relies on Suricata dns.query preserving the original casing:
 #           verified 2026-12-21 (synthetic test, uppercase-dependent cases fire).
@@ -177,5 +191,9 @@ alert dns $HOME_NET any -> any any (msg:"SOC-LAB DNS Exfil Behavior - query with
 #           but longer queries incur PCRE evaluation overhead.
 #           (4) With count 3, standalone Base32 init queries do not fire unless
 #           >=3 matching queries occur within 300s.
+# Source  : [$HOME_NET,!$DNS_SERVERS] (rev 2) - the internal resolver is not inspected as a
+#           source: its upstream queries may use DNS 0x20 case randomization and
+#           would re-attribute alerts to the resolver. Set DNS_SERVERS per network
+#           (nsm.ps1 -DnsServers; Suricata's default $HOME_NET would exclude all clients).
 # ------------------------------------------------------------------------------
-alert dns $HOME_NET any -> any any (msg:"SOC-LAB DNS Exfil Behavior - query with long uppercase Base32 label"; flow:to_server; dns.query; bsize:>28; pcre:"/(?:^|\.)(?=[^.]*[A-Z])[A-Z2-7]{24,}\./"; threshold:type both, track by_src, count 3, seconds 300; classtype:attempted-recon; priority:2; sid:9000104; rev:1; metadata:tactic exfiltration, mitre_technique_id T1048.003, mitre_technique_id T1071.004, confidence Medium, created_at 2026_12_21;)
+alert dns [$HOME_NET,!$DNS_SERVERS] any -> any any (msg:"SOC-LAB DNS Exfil Behavior - query with long uppercase Base32 label"; flow:to_server; dns.query; bsize:>28; pcre:"/(?:^|\.)(?=[^.]*[A-Z])[A-Z2-7]{24,}\./"; threshold:type both, track by_src, count 3, seconds 300; classtype:attempted-recon; priority:2; sid:9000104; rev:2; metadata:tactic exfiltration, mitre_technique_id T1048.003, mitre_technique_id T1071.004, confidence Medium, created_at 2026_12_21;)
