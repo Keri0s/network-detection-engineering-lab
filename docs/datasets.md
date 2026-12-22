@@ -4,7 +4,7 @@
 
 `pcaps/baseline_clean.pcap`, `pcaps/case01_delivery_c2.pcap` and `pcaps/case02_dns_exfil.pcap` are **synthetic, lab-generated** captures of a fictional `10.10.20.0/24` network. They contain no real malware or personal data. Their signal is much cleaner than real traffic (same 8 hosts in every file, uniform background flows), so detections tuned on them must be re-checked on the real datasets below.
 
-The files are not committed (`*.pcap` is git-ignored). Verify your copies with:
+The three lab captures are committed (about 500 KB in total) so every lab result can be reproduced. Public datasets are not committed. Verify the files with:
 
 ```powershell
 Get-FileHash pcaps\*.pcap -Algorithm SHA256   # compare with pcaps/SHA256SUMS

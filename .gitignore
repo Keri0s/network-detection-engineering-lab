@@ -13,6 +13,11 @@ wazuh/stack/
 # Raw / large / sensitive packet captures (lab-generated and third-party datasets)
 # Publish SHA-256 hashes and download instructions instead, e.g. pcaps/SHA256SUMS
 *.pcap
+# Exception: the three synthetic lab captures are published so results can be reproduced.
+# Public and third-party datasets stay out (download instructions + SHA-256 in docs/datasets.md).
+!pcaps/baseline_clean.pcap
+!pcaps/case01_delivery_c2.pcap
+!pcaps/case02_dns_exfil.pcap
 *.pcapng
 *.cap
 *.pcap.gz

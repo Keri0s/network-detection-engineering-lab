@@ -29,7 +29,8 @@ network-detection-engineering-lab/
 ├── docker/tshark/Dockerfile     # Minimal Alpine tshark + jq image
 ├── docs/architecture.md         # NSM pipeline diagram & methodology notes
 ├── logs/                        # Per-case Zeek, Suricata, and tshark outputs (git-ignored)
-├── pcaps/                       # Blind PCAPs & clean baseline (git-ignored)
+├── pcaps/                       # Lab captures (Cases 01-02 + clean baseline) and SHA256SUMS;
+│                                # public datasets are downloaded separately (git-ignored)
 ├── reports/                     # SOC investigation reports (PICERL & defanged IOCs)
 ├── scripts/                     # nsm.ps1 (offline container runs), regression and DNS rule tests,
 │                                # offline DNS name-feature analysis for truncated captures
@@ -63,6 +64,8 @@ Cases 01–02 and the baseline are **synthetic, hand-built lab** captures.
 **Not yet tested:** Suricata true positives on real, untruncated attack traffic; HTTP/TLS rules on public data (CIC-IDS2017, malware-traffic-analysis.net). Details, licences and SHA-256 hashes: [docs/datasets.md](docs/datasets.md), [pcaps/SHA256SUMS](pcaps/SHA256SUMS).
 
 ## Blind Investigation Cases
+
+> Want to try the cases yourself? Start from the PCAPs and Zeek/Suricata, and read `reports/` only after writing your own findings.
 
 | Ticket | Capture File | Description |
 | :--- | :--- | :--- |

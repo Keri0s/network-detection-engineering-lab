@@ -79,7 +79,7 @@ The combination does not depend on the attacker's domain.
   - `E1042,FINANCE,LAB_TOK_8a4c****`
   - `E1088,HR,LAB_TOK_3b7e****`
   - `E1105,DEVOPS,LAB_TOK_6f1a****`
-  - Lab flag line (value withheld to keep the lab reusable)
+  - Lab flag line (value withheld here: reconstruct it yourself from `pcaps/case02_dns_exfil.pcap`)
 
 ### 3.4 Scoping
 - Retro-hunt with IOC rule 9000102 across all three captures: only `10.10.20.47`.
